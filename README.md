@@ -75,3 +75,7 @@ Before activating a remote or changing a consumer, add sanitized fixtures for
 success, duplicate delivery, timeout and provider failure; prove tenant/privacy
 isolation; compare the old and new contract; and rehearse rollback on a
 disposable state store. Record the evidence in the parent platform registry.
+
+## บทบาทและขั้นตอนปฏิบัติ
+
+[คู่มือการทำงาน ผลเมื่อผ่านและเมื่อพัก พร้อมหลักฐานรายบทบาท](docs/lifecycle/APPLICATION-ROLE-ACTIONS.md)
