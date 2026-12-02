@@ -189,3 +189,28 @@
 | `book-dev:knowledge:review@technical-writer` | ทวนคู่มือของ telemetry policy library และ fixture export กับ `scripts/telemetry_policy.py` และ `tests/test_telemetry_policy.py` ตรวจทางส่งกลับเมื่อพบผลผิด | freshness and usability result |
 | `book-dev:knowledge:review@security-privacy-engineer` | ทบทวนขอบเขตอนุญาตใช้ตาม เก็บชื่อกฎและจำนวนกรณี งด raw logs และ subject identifier พร้อมระบุว่าใครถอดหรือแก้ artifact ที่ใช้เกินสิทธิ์ | permission/freshness risk review |
 | `book-dev:knowledge:review@qa-test-engineer` | ตรวจ sample ของ revision ใหม่และอัปเดต test disposition ก่อนยืนยันว่าคู่มือยังใช้ได้ | repeat-use acceptance result |
+
+<a id="engineering-implement"></a>
+
+## ลงมือแก้และส่งงานของ Observability Platform
+
+เริ่มเมื่อมี scope ที่เจ้าของรับและวิธีตรวจของ หนึ่ง telemetry event ต่อ producer และ policy version patch ของ library ใช้ consumer pin และ policy fixture เป็นสิ่งส่งต่อ ตรวจผลการรับข้อมูลของ sink ในขอบเขต consumer
+
+หลักฐาน local ที่ใช้เทียบกับงานใหม่อ้างซอร์ส `854aaeb0eb5e` สำหรับ revision ที่จะรับจริงให้บันทึกผลจาก fixture และ environment ที่มีอำนาจรับผลของรุ่นนั้น
+
+อ้างอิง [PRODUCT.md](../../PRODUCT.md) · [01-business-process.md](../../docs/diagrams/01-business-process.md) · [telemetry_policy.py](../../scripts/telemetry_policy.py) · [test_telemetry_policy.py](../../tests/test_telemetry_policy.py) · [BOO-160-telemetry-redaction-retention.md](../../docs/gates/BOO-160-telemetry-redaction-retention.md)
+
+| ขั้นและบทบาท | วิธีทำในโครงการนี้ | ผลที่ต้องส่งให้ผู้ตรวจ |
+|---|---|---|
+| `book-dev:engineering:implement@product-manager` | บันทึก scope ของ patch สำหรับ หนึ่ง telemetry event ต่อ producer และ policy version พร้อมสิ่งที่ยอมรับและเงื่อนไขพักตามเกณฑ์นี้ เจ้าของตัดสิน library-only กับ consumer policy G2/G3 และยืนยันก่อนรับใน dashboard ส่งเฉพาะขอบเขตที่ owner รับไปทำ | scope decision log และ accepted change list |
+| `book-dev:engineering:implement@business-analyst` | ปรับ trace จาก redaction fixture, retention decision และ topology ของ library consumer ไปถึงผลที่เปลี่ยน ระบุ acceptance เดิมและใหม่ รวมถึงเคส library ถูกตีความว่ามี hosted collector หรือ producer ส่ง attrs/retention ที่ยังไม่รับ ที่ต้องทวน | clarification record และ updated traceability |
+| `book-dev:engineering:implement@ux-ui-designer` | จัด input และตัวอย่างผลปกติ/ผิดของ telemetry policy library และ fixture export ที่ผู้พัฒนาทำตามได้ ถ้าเป็น CLI/API ให้ส่งตัวอย่าง output หรือ error ให้ผู้ดูแล consumer | implementation-ready design handoff |
+| `book-dev:engineering:implement@solution-architect` | ทวน patch ที่ `scripts/telemetry_policy.py` กับ dependency และ contract ที่ระบุ เก็บส่วนที่เข้ากันได้และข้อเสนอที่ต้องให้เจ้าของรับก่อนย้าย boundary | architecture conformance note |
+| `book-dev:engineering:implement@frontend-engineer` | แก้ส่วนที่ผู้ใช้เห็นของ telemetry policy library และ fixture export ตามถ้อยคำและ state ที่รับแล้ว ทวนผล fixture ถ้า repo เป็น backend/library ให้ส่ง integration note ให้เจ้าของ UI ก่อนเปลี่ยน contract | tested frontend change พร้อม actual test result |
+| `book-dev:engineering:implement@backend-engineer` | แก้ logic ของ หนึ่ง telemetry event ต่อ producer และ policy version ที่ `scripts/telemetry_policy.py` ภายใต้กฎของโครงการ ตรวจว่า export เหลือ field ที่อนุญาต และตัดข้อมูลก่อนส่งไป sink ตาม BOO-160 แล้วแนบผลจาก fixture สำหรับเคสเดิมและเคสเปลี่ยนกับ migration note เมื่อ schema เปลี่ยน | tested backend change และ migration note |
+| `book-dev:engineering:implement@qa-test-engineer` | จับ acceptance กับ `tests/test_telemetry_policy.py` และเพิ่มหรือขยายเคสของ library ถูกตีความว่ามี hosted collector หรือ producer ส่ง attrs/retention ที่ยังไม่รับ เมื่อผลที่มีอยู่ยังพิสูจน์ไม่ได้ เก็บ expected, observed, revision และ defect disposition | automated/manual test cases |
+| `book-dev:engineering:implement@security-privacy-engineer` | ทวนสิทธิ์และผลของการเปลี่ยนแปลงตามขอบเขต เก็บชื่อกฎและจำนวนกรณี งด raw logs และ subject identifier ตรวจตัวอย่าง log/fixture ก่อนส่งต่อและเก็บเหตุผลของข้อยกเว้น | control implementation note |
+| `book-dev:engineering:implement@devops-sre-platform` | บันทึกรูปแบบ build/test ที่ทำซ้ำได้จาก lockfile และ revision เก็บ candidate กับวิธีกลับก่อนหน้าเมื่อเจอ library ถูกตีความว่ามี hosted collector หรือ producer ส่ง attrs/retention ที่ยังไม่รับ รับมติ target แยกก่อนใช้จริง | repeatable automation/config change |
+| `book-dev:engineering:implement@technical-writer` | อัปเดตเส้นทางการใช้งานใน telemetry policy library และ fixture export ขั้นทดสอบและทางแก้เมื่อผิด แล้วเชื่อม source change, `tests/test_telemetry_policy.py`, และผู้รับช่วงในเอกสารของ revision เดียวกัน | updated guide/runbook พร้อม source links |
+
+เมื่อส่ง patch ให้ระบุ scope, revision, ผลตรวจ, ข้อจำกัดและคนรับงาน รอคำตัดสินก่อนย้ายข้อมูลหรือเปลี่ยนขอบเขตที่ต้องอนุมัติ
