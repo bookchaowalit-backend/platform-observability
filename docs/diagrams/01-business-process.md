@@ -66,3 +66,7 @@ Sources: `docs/DECISION-2026-11-04-library-not-service.md`, `docs/gates/BOO-160-
 
 - เกณฑ์ cutover สำหรับเปิด runtime (`PRODUCT.md` Measures ติด `[ต้องยืนยัน]`)
 - implementation เดิม `infra/self-hosted-stack` ไม่อยู่ใน solo-empire HEAD แล้ว แต่ `contract.json` ยังชี้ไปที่ path นั้น: จะแก้ `current_implementation` อย่างไร (G2)
+
+## ขั้นตอนในแต่ละบทบาท
+
+ดูวิธีทำ ผลที่ส่งต่อ และข้อที่ต้องทวนใน [คู่มือรายบทบาท](../lifecycle/ROLE-PROCEDURES.md)
