@@ -214,3 +214,111 @@
 | `book-dev:engineering:implement@technical-writer` | อัปเดตเส้นทางการใช้งานใน telemetry policy library และ fixture export ขั้นทดสอบและทางแก้เมื่อผิด แล้วเชื่อม source change, `tests/test_telemetry_policy.py`, และผู้รับช่วงในเอกสารของ revision เดียวกัน | updated guide/runbook พร้อม source links |
 
 เมื่อส่ง patch ให้ระบุ scope, revision, ผลตรวจ, ข้อจำกัดและคนรับงาน รอคำตัดสินก่อนย้ายข้อมูลหรือเปลี่ยนขอบเขตที่ต้องอนุมัติ
+
+## สำรวจ เก็บหลักฐาน และใช้ผลของ Observability Platform
+
+หน่วยงานในส่วนนี้คือ หนึ่ง telemetry event ต่อ producer และ policy version ซอร์สที่ใช้อ้าง `f7173c28d70d` และผล local ก่อนหน้าอ้าง `854aaeb0eb5e` ตรวจแล้วว่าความเปลี่ยนแปลงระหว่าง revision เป็นเอกสาร ผู้รับผลคือ Observability library owner กับผู้ดูแล sink
+
+เริ่มจาก redaction fixture, retention decision และ topology ของ library consumer เมื่อพบ library ถูกตีความว่ามี hosted collector หรือ producer ส่ง attrs/retention ที่ยังไม่รับ ให้แยกเหตุ ผลที่ยืนยันได้ และผู้รับผิดชอบก่อนขยาย scope
+
+อ้างอิง [PRODUCT.md](../../PRODUCT.md) · [01-business-process.md](../../docs/diagrams/01-business-process.md) · [telemetry_policy.py](../../scripts/telemetry_policy.py) · [test_telemetry_policy.py](../../tests/test_telemetry_policy.py) · [BOO-160-telemetry-redaction-retention.md](../../docs/gates/BOO-160-telemetry-redaction-retention.md)
+
+<a id="role-metric-01"></a>
+
+### ตัววัดสำหรับทบทวนหลักฐาน ROLE-METRIC-01
+
+| รายการ | ขอบเขตที่ต้องยืนยันก่อนใช้ |
+|---|---|
+| ตัวนับ | producer-policy cases ที่ field output ผ่าน redaction พร้อม retention owner |
+| ตัวหาร | cases ที่ระบุ producer pin และ policy revision ก่อนตรวจ |
+| แยกออกจากผลผ่าน | แยก raw event, ข้อมูล user และ integration ของ sink ยังไม่รับ |
+| ใช้ประกอบการตัดสิน | ใช้ตัดสิน library boundary กับ sink owner ตาม BOO-160 |
+| รอบที่ทวน | ต่อ revision, fixture set หรือ run scope ที่ประกาศและตรวจซ้ำได้ |
+| ผู้รับหลักฐาน | Observability library owner กับผู้ดูแล sink |
+
+ตัววัดนี้เป็นข้อเสนอสำหรับทวน fixture และ artifact ให้รายงานจำนวนผ่านและจำนวนที่เลือกตรวจคู่กัน หากตัวหารเป็นศูนย์ให้บันทึกว่าไม่มีข้อมูลสำหรับคำนวณ ให้เก็บผลที่ยังไม่ทราบและผลอยู่นอก scope แยกจากผ่าน ก่อนใช้เป็น KPI ของระบบ เจ้าของต้องยืนยัน baseline, target, รอบเก็บ และสิทธิ์แหล่งข้อมูล
+
+<a id="engineering-discover"></a>
+
+### สำรวจโจทย์และขอบเขต
+
+เริ่มเมื่อ ผู้ใช้หรือผู้ดูแลต้องตัดสินว่าจะแก้อะไรในขอบเขตโครงการ
+
+| ขั้นและบทบาท | วิธีทำในโครงการนี้ | ผลที่ต้องส่งให้ผู้ตรวจ |
+|---|---|---|
+| `book-dev:engineering:discover@product-manager` | ถามผู้ใช้ว่าจะตัดสินอะไรจาก หนึ่ง telemetry event ต่อ producer และ policy version และบันทึก outcome, scope และข้อที่จะพัก ให้ Observability library owner กับผู้ดูแล sink รับก่อนเริ่มเปลี่ยน | product problem brief และ outcome hypothesis |
+| `book-dev:engineering:discover@business-analyst` | ลากทางเดินจาก redaction fixture, retention decision และ topology ของ library consumer สู่ผลที่ผู้รับต้องใช้ แยกคำถามที่ต้องพิสูจน์จาก library ถูกตีความว่ามี hosted collector หรือ producer ส่ง attrs/retention ที่ยังไม่รับ ไว้ใน discovery brief | discovery brief และ stakeholder requirement log |
+| `book-dev:engineering:discover@ux-ui-designer` | ให้ผู้รับลองอ่าน telemetry policy library และ fixture export เมื่อมีข้อมูล ไม่มีข้อมูล หรือพบ library ถูกตีความว่ามี hosted collector หรือ producer ส่ง attrs/retention ที่ยังไม่รับ จดงานที่ยังทำต่อไม่ได้และข้อมูลที่เขาต้องการ | user task map และ experience constraints |
+| `book-dev:engineering:discover@solution-architect` | วางแผนที่ของ `scripts/telemetry_policy.py`, dependency และผู้ถือข้อมูล แยก fixture local จากงานที่ต้องขอมติตามขอบเขต | context map และ boundary constraints |
+| `book-dev:engineering:discover@frontend-engineer` | ทำบัญชีหน้าหรือ output ที่ checkout มี และบันทึก state/error ที่ผู้ใช้เห็น ถ้าส่วนแสดงผลอยู่ฝั่ง consumer ให้ระบุผู้รับ integration note | client surface inventory และ state questions |
+| `book-dev:engineering:discover@backend-engineer` | ตรวจ input/output และ error classes ใน `scripts/telemetry_policy.py` ระบุสัญญาที่กระทบ หนึ่ง telemetry event ต่อ producer และ policy version และผู้มีสิทธิ์รับการเปลี่ยน | service boundary และ data rule inventory |
+| `book-dev:engineering:discover@qa-test-engineer` | เลือกเคสจาก `tests/test_telemetry_policy.py` เป็นฐาน และเพิ่มคำถามตรวจรับสำหรับ library ถูกตีความว่ามี hosted collector หรือ producer ส่ง attrs/retention ที่ยังไม่รับ ที่ยังไม่มีผลพิสูจน์ | risk-based acceptance question list |
+| `book-dev:engineering:discover@security-privacy-engineer` | จำแนก input, fixture และ log ตามขอบเขต เก็บชื่อกฎและจำนวนกรณี งด raw logs และ subject identifier ระบุผู้รับผิดชอบที่ตัดสินการเปิดใช้ข้อมูล | data classification และ threat inventory |
+| `book-dev:engineering:discover@devops-sre-platform` | จด toolchain, dependency, local artifact และขอบเขตการใช้ target ที่จำเป็นต่อการตรวจซ้ำ | runtime dependency map และ SLO questions |
+| `book-dev:engineering:discover@technical-writer` | ระบุคนอ่านของ telemetry policy library และ fixture export และเอกสารที่ใช้ตรวจ หนึ่ง telemetry event ต่อ producer และ policy version ผูกคำถามที่ยังไม่ทราบกับคนรับเรื่อง | documentation audience/boundary brief |
+
+<a id="analytics-define-metric"></a>
+
+### กำหนดตัววัดที่ตรวจซ้ำได้
+
+เริ่มเมื่อ ตกลงหน่วยตรวจ แหล่งข้อมูล และคำถามที่ owner จะใช้ตัววัดตอบ
+
+| ขั้นและบทบาท | วิธีทำในโครงการนี้ | ผลที่ต้องส่งให้ผู้ตรวจ |
+|---|---|---|
+| `book-dev:analytics:define-metric@product-manager` | ระบุว่าผล [ROLE-METRIC-01](#role-metric-01) จะช่วยตัดสินเรื่องใดจาก หนึ่ง telemetry event ต่อ producer และ policy version ให้ Observability library owner กับผู้ดูแล sink รับ scope และจดวันที่จะเริ่มเก็บ baseline | decision-ready metric brief |
+| `book-dev:analytics:define-metric@business-analyst` | นิยามหนึ่งหน่วยที่จะนับ เกณฑ์ผ่าน และผลที่ยังไม่ทราบตามตาราง [ROLE-METRIC-01](#role-metric-01) พร้อมเหตุผลของข้อยกเว้น | metric requirement และ acceptance definition |
+| `book-dev:analytics:define-metric@data-analyst-bi` | ทำแบบผลแยกตัวนับ ตัวหาร ผลที่เข้าเกณฑ์แต่ยังขาด และผลอยู่นอก scope ระบุช่วงเทียบกับ revision ก่อนเริ่มนับ | metric specification และ example query |
+| `book-dev:analytics:define-metric@data-engineer` | ตรึง redaction fixture, retention decision และ topology ของ library consumer และ revision ของ `scripts/telemetry_policy.py` ให้ย้อนตรวจชุด input กับวิธีคำนวณได้ | source-field mapping |
+| `book-dev:analytics:define-metric@qa-test-engineer` | ทวน `tests/test_telemetry_policy.py` กับตัวอย่าง expected ที่ผ่านและผิดเพื่อยืนยันว่าตัวนับตอบเกณฑ์ที่นิยาม | metric acceptance cases |
+| `book-dev:analytics:define-metric@security-privacy-engineer` | ตรวจ granularity ของตัวนับและผู้รับตาม เก็บชื่อกฎและจำนวนกรณี งด raw logs และ subject identifier เก็บตัวระบุเท่าที่ใช้ยืนยัน | data minimisation note |
+| `book-dev:analytics:define-metric@project-delivery-manager` | จด owner ของนิยาม รอบทบทวน และสิ่งที่ยังขาดสำหรับ baseline และเป้าหมายที่เจ้าของจะรับ | measurement delivery plan |
+
+<a id="analytics-collect"></a>
+
+### รวบรวมผลตามรอบและแหล่งที่มา
+
+เริ่มเมื่อ มี fixture หรือ run ที่ได้รับสิทธิ์และทราบ revision
+
+| ขั้นและบทบาท | วิธีทำในโครงการนี้ | ผลที่ต้องส่งให้ผู้ตรวจ |
+|---|---|---|
+| `book-dev:analytics:collect@product-manager` | ระบุว่ารอบเก็บผลของ [ROLE-METRIC-01](#role-metric-01) ใช้ตัดสินอะไรและช่วงไหนตามขอบเขต หนึ่ง telemetry event ต่อ producer และ policy version ก่อนส่งให้ผู้รวบรวม | product source acceptance note |
+| `book-dev:analytics:collect@business-analyst` | บันทึกแหล่งและเงื่อนไขของ redaction fixture, retention decision และ topology ของ library consumer พร้อมเหตุของ record ที่แยกไว้ตาม library ถูกตีความว่ามี hosted collector หรือ producer ส่ง attrs/retention ที่ยังไม่รับ | source-to-requirement mapping |
+| `book-dev:analytics:collect@data-analyst-bi` | รวมตัวนับและตัวหารในรอบเดียวกัน แยกผ่าน ผิด ไม่ทราบ และอยู่นอก scope แล้วจดเงื่อนไขที่จะเทียบข้ามรอบ | coverage note และ source snapshot reference |
+| `book-dev:analytics:collect@data-engineer` | ใช้ artifact ที่อนุญาตจาก `scripts/telemetry_policy.py` ตรึง revision, source scope และ run reference ของผลที่เรียกทวนได้ | versioned snapshot และ manifest |
+| `book-dev:analytics:collect@qa-test-engineer` | สุ่มกระทบผลจาก `tests/test_telemetry_policy.py` กับตัวนับและข้อยกเว้นก่อนให้ใช้รายงานรวม | collection fixture check |
+| `book-dev:analytics:collect@security-privacy-engineer` | ทวนผลที่รวบรวมตาม เก็บชื่อกฎและจำนวนกรณี งด raw logs และ subject identifier ตัดค่าที่ระบุตัวตนหรือเกินสิทธิ์ก่อนส่ง | access/privacy disposition |
+| `book-dev:analytics:collect@project-delivery-manager` | เก็บรายการ source ที่พร้อม ตรวจไม่ได้ และเจ้าของข้อขาด พร้อมกำหนดเวลาทบทวนผล | dependency/status record |
+
+<a id="knowledge-capture"></a>
+
+### เก็บวิธีทำและสิ่งที่เรียนรู้
+
+เริ่มเมื่อ พบหลักฐานใหม่ เปลี่ยนข้อกำหนด หรือส่งงานจากรอบตรวจ
+
+| ขั้นและบทบาท | วิธีทำในโครงการนี้ | ผลที่ต้องส่งให้ผู้ตรวจ |
+|---|---|---|
+| `book-dev:knowledge:capture@product-manager` | เก็บคำถามจากงาน หนึ่ง telemetry event ต่อ producer และ policy version กับผลที่ใช้ซ้ำได้ และระบุเรื่องที่ Observability library owner กับผู้ดูแล sink ยังไม่ตัดสิน | knowledge intent brief |
+| `book-dev:knowledge:capture@business-analyst` | ผูก requirement, revision และข้อยกเว้น library ถูกตีความว่ามี hosted collector หรือ producer ส่ง attrs/retention ที่ยังไม่รับ กับหลักฐานที่ตรวจได้ พร้อมคนที่ต้องทวน | provenance note และ fact/assumption log |
+| `book-dev:knowledge:capture@knowledge-manager` | ลง source owner, revision, audience และสถานะของหลักฐานใน repo เจ้าของ เชื่อมไป `scripts/telemetry_policy.py` และผลตรวจที่เปิดให้ใช้ได้ | registered source note |
+| `book-dev:knowledge:capture@technical-writer` | บันทึกวิธีทำใน telemetry policy library และ fixture export พร้อม input ผลปกติ ผลที่ต้องแก้ และชื่อผู้รับช่วงเมื่อผิด | source-aware notes |
+| `book-dev:knowledge:capture@security-privacy-engineer` | ทวนข้อมูลที่จะเก็บตาม เก็บชื่อกฎและจำนวนกรณี งด raw logs และ subject identifier ปิดพาธและ payload ที่ผู้รับไม่มีสิทธิ์ก่อนส่ง | source permission disposition |
+| `book-dev:knowledge:capture@qa-test-engineer` | ตรวจว่าหลักฐานหรือกรณีตัวอย่างอยู่ใน revision เดียวกับ `tests/test_telemetry_policy.py` และทำตามคำอธิบายแล้วแยกผลผ่าน ข้าม และรอได้ | source reference test |
+
+<a id="knowledge-classify"></a>
+
+### จัดหมวดหลักฐานตามวัตถุประสงค์และสิทธิ์
+
+เริ่มเมื่อ รู้ผู้ถือ artifact กับ audience ที่ได้รับอนุญาต
+
+| ขั้นและบทบาท | วิธีทำในโครงการนี้ | ผลที่ต้องส่งให้ผู้ตรวจ |
+|---|---|---|
+| `book-dev:knowledge:classify@product-manager` | จำแนกผลของ หนึ่ง telemetry event ต่อ producer และ policy version ว่าใช้สำหรับ discovery, fixture, demo หรือรอรับจริง พร้อมบันทึกเจตนาที่จะอ้างผล | audience metadata |
+| `book-dev:knowledge:classify@business-analyst` | แยกข้อกำหนด เอกสารอ้างอิง ผลรัน และมติของ Observability library owner กับผู้ดูแล sink แล้วโยงข้อที่ค้างจาก library ถูกตีความว่ามี hosted collector หรือ producer ส่ง attrs/retention ที่ยังไม่รับ | process-linked metadata |
+| `book-dev:knowledge:classify@knowledge-manager` | เก็บ artifact reference, revision, audience และสถานะทบทวนในดัชนีเจ้าของเพื่อให้เปิดถูกฉบับ | searchable classified record |
+| `book-dev:knowledge:classify@technical-writer` | จัดหัวข้อ README และคู่มือ telemetry policy library และ fixture export ให้ผู้อ่านตามจากคำถามไปถึงผลที่พิสูจน์ได้และข้อยกเว้น | controlled document metadata |
+| `book-dev:knowledge:classify@security-privacy-engineer` | ตัดสินขอบเขตผู้รับ artifact ตาม เก็บชื่อกฎและจำนวนกรณี งด raw logs และ subject identifier และบันทึกเหตุที่เก็บฉบับเต็มไว้ในพื้นที่จำกัด | security metadata record |
+| `book-dev:knowledge:classify@qa-test-engineer` | สุ่มทวนว่าเอกสารอ้าง `tests/test_telemetry_policy.py` และ revision ที่ตรวจได้จริง แยกรายการที่ยังไม่มี proof หรือ owner | metadata validation result |
+
+### ข้อมูลที่ต้องเก็บเมื่อส่งต่อ
+
+เก็บ revision, source scope, input ที่เผยได้, วิธีนับ, expected/observed, ข้อที่ไม่ตรวจหรือที่รอ และผู้รับผิดชอบ ถ้าเปลี่ยนเงื่อนไขหรือใช้ผลเพื่อตัดสินงานจริง ให้แนบมติของเจ้าของพร้อมหลักฐานของรุ่นเป้าหมาย
