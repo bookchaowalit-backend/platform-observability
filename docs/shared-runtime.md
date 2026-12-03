@@ -3,13 +3,11 @@
 Status: implemented locally; no production collector or alert delivery enabled.
 
 `platform_observability.instrument(app, service_name=..., metrics_token=...,
-endpoint=...)` instruments a FastAPI service before its first request. The
-portable `platform-infra-kit` runtime attaches it to all seven shared APIs.
-Each application has its own registry and tracer provider, shut down with its
-lifespan. Metrics credentials are supplied explicitly through `METRICS_TOKEN`;
-absence disables `/metrics`, wrong credentials return401, and malformed binary
-credentials cannot cause500. The request route itself remains uninstrumented
-to avoid recursive scrape metrics.
+endpoint=...)` instruments a FastAPI application before its first request.
+Each application has its own metrics registry and tracer provider, shut down
+with its lifespan. The adopting application can pass its `METRICS_TOKEN` as
+`metrics_token`. Absence disables `/metrics` and a rejected credential returns
+401. The scrape route is excluded from request instrumentation.
 
 Metrics include `platform_requests_total` and
 `platform_request_duration_seconds` histogram buckets. Labels are bounded to
@@ -51,8 +49,7 @@ promised service level. Route a synthetic failure to a test receiver, verify
 notification and recovery, and record ownership/retention before enabling live
 receivers. This change sends no notifications.
 
-Local verification: install `.[test]`, run `python -m pytest`, then
-`bash scripts/check.sh`. The real multi-process HTTP acceptance and restore
-drill live in `platform-infra-kit`. Prometheus/Grafana deployment, rule-engine
-validation, OTLP collector connectivity and actual receiver delivery require
-their explicit staging environment; none is inferred from unit tests.
+Use `uv sync --frozen --all-extras` followed by `python -m pytest` and
+`bash scripts/check.sh` for library verification. Verify any service adoption
+with that application's own staging deployment. A shared scrape service is
+deferred by the owner decision. [Decision](DECISION-2026-11-04-library-not-service.md)

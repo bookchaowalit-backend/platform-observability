@@ -1,34 +1,26 @@
 # platform-observability
 
-Shared Python API instrumentation and private scrape/rule configuration are
-implemented locally; see [shared runtime telemetry](docs/shared-runtime.md).
-This does not activate the older compatibility surfaces or a production stack.
-
-Owner decision 2026-11-04: this stays a library, with no observability service or
-scraper; see [the decision](docs/DECISION-2026-11-04-library-not-service.md).
-
-`Observability` platform boundary for the Book Platform portfolio.
-
 ## Scope
 
-This repository owns the `observability` capability: logs, metrics, traces, alerts, status.
-The current source implementation is recorded as `infra/self-hosted-stack` in the
-parent registry. This checkout is a local scaffold; it contains no production
-provider integration, database writer, credential, or customer payload.
+This repository owns the Python library for structured request logs,
+authenticated metrics and redacted traces. It also holds reference Prometheus
+scrape, rule and discovery configuration. The owner chose in-process
+instrumentation on 2026-11-04 and deferred deployment of a shared collector
+or scraper. [Owner decision](docs/DECISION-2026-11-04-library-not-service.md)
 
 ## Boundary
 
 - Owner: `bookchaowalit-backend`
 - Repository: `platform-observability`
-- Target remote: `https://github.com/bookchaowalit-backend/platform-observability.git` (published; runtime not activated)
+- Target remote: `https://github.com/bookchaowalit-backend/platform-observability.git`
 - Contract: `book-platform.contract.v1`
-- Status: `scaffolded`
-- Data owner: the platform boundary identified in `contract.json`
+- Status: `pilot` for the implemented library and reference configuration
+- Data owner: none. Each adopting application controls its telemetry destinations and retention.
 
-The platform communicates through versioned API or event contracts. Consumers
-must not import another platform's database, migration, or private runtime
-module. `solo-empire` remains the control plane and compatibility adapter until
-parity and rollback evidence permit a cutover.
+Applications install and configure the library in their own process. The
+platform registry maps this library's `pilot` contract to
+`local-scaffold` with `implementation_status: local-pilot`.
+[Shared runtime telemetry](docs/shared-runtime.md)
 
 ## Local verification
 
@@ -49,18 +41,12 @@ runs the same command on every push and pull request
 matches the sha256 pinned in `schema/book-platform.contract.v1.schema.json.sha256`
 (the canonical copy lives in `bookchaowalit-backend-core/contracts/`; change it
 there first, then copy the schema and its pin here). Pass
-`--canonical ../platform-backend-core` to also compare with a local
-checkout. `python3 scripts/check_registry_alignment.py --solo-empire ../solo-empire`
-compares this contract with the parent platform registry (local only; read-only).
+`--canonical ../platform-backend-core` to also compare with a local checkout.
 
 The `platform_observability` package (`src/`) has third-party dependencies,
 locked in `uv.lock`. Install them with `uv sync --frozen --all-extras`, then
 run `ruff check .`, `mypy` and `python -m pytest` (tests/ and runtime_tests/).
 CI runs the same through the shared `ci-python` workflow, with a coverage gate.
-
-The check validates repository shape and contract metadata only. It does not
-claim deployment, provider connectivity, data migration, or production
-readiness.
 
 ## Contract surface
 
@@ -71,7 +57,11 @@ in [`docs/UPGRADE-PLAN.md`](docs/UPGRADE-PLAN.md).
 
 ## Migration gate
 
-Before activating a remote or changing a consumer, add sanitized fixtures for
-success, duplicate delivery, timeout and provider failure; prove tenant/privacy
-isolation; compare the old and new contract; and rehearse rollback on a
-disposable state store. Record the evidence in the parent platform registry.
+Before adopting the library in a service, verify telemetry redaction, metrics
+authentication, export failures and rollback in that application's staging
+environment. Any proposed collector or alert receiver needs its own retention
+and delivery evidence.
+
+When ownership or capabilities change, verify the matching Book Platform
+registry row and the Ops CLI bootstrap revision together. The hub's platform
+repository guard checks the contract with the owning checkout.
