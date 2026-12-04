@@ -1,45 +1,37 @@
-# Upgrade plan: book-observability-platform
+# Observability library upgrade plan
 
 ## Current state
 
-Score: 6/10 (was 5/10 before pass 2). The vendored schema is now pinned
-and drift-checked in CI, and the contract can be compared with the parent
-registry locally. The boundary now has a precise, schema-validated
-contract aligned with the parent registry, a documented contract surface, unit
-tests for the check and CI; it still has no runtime implementation, fixtures or
-parity evidence.
+The Python instrumentation library, privacy fixtures and reference configuration
+are in this repository. The contract gate checks the schema pin and documented
+interfaces. The owner decision governs shared collector deployment.
+[Runtime](shared-runtime.md) · [Owner decision](DECISION-2026-11-04-library-not-service.md)
 
 ## Backlog
 
-### P0
+### Library adoption
 
-- Add a redaction contract for telemetry events (allowed fields, forbidden fields) with fixtures reusing the API Gateway `request.completed` event.
-- Inventory alert rules and retention settings from `infra/self-hosted-stack` for the alert-drill gate.
+- Verify redaction, metrics authorization and export failure with the adopting
+  application's request paths and receiver on staging.
+- Record the retention owner and test alert delivery if an adopting application
+  provisions a collector or receiver.
 
-### P1
+### Contract verification
 
 - Replace the vendored schema and its pin with a reusable workflow or tagged
   package from `bookchaowalit-backend-core` once one exists.
-- Ask the `solo-empire` owner to adopt the new schema and check in
-  `infra/scaffolds/platform-repository` and to extend `platform_repository_guard.py`
-  to compare `capabilities`, `depends_on` and `source_paths` with this contract
-  (`scripts/check_registry_alignment.py` already does this locally).
-- Add sanitized fixtures for success, duplicate delivery, timeout and provider
-  failure (repository baseline in `systems/architecture/platform-repository-split.md`).
+- Verify changes to the contract against the paired hub registry and bootstrap
+  revisions using the hub's platform repository guard.
 
-### P2
-
-- Add a health endpoint and rollback instructions once a runtime exists.
-
-## Done in this pass (pass 2)
+## Historical evidence from the original boundary split
 
 - `schema/book-platform.contract.v1.schema.json.sha256` pins the canonical
   schema digest; `scripts/check_schema_pin.py` fails on drift (and, with
   `--canonical`, compares with a local backend-core checkout). It runs in
   `scripts/check.sh` and as its own CI step.
-- `scripts/check_registry_alignment.py --solo-empire PATH` compares the
-  contract with `repository-catalog/registries/platforms.yaml` and warns on
-  missing source paths (local, read-only; not in CI).
+- `scripts/check_registry_alignment.py --solo-empire PATH` checked the old
+  contract against the archived registry. Observability revision `2a6dda6`
+  retained the legacy references; the current contract checks the owning files.
 - `tests/test_drift_checks.py` covers both checks offline.
 - Registry alignment verified read-only against `solo-empire` `5b43c85`: no
   field drift and no missing source paths.

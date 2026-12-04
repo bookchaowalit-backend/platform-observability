@@ -3,31 +3,33 @@
   "schema_version": "book-platform.contract.v1",
   "platform_id": "observability",
   "repository": "platform-observability",
-  "status": "scaffolded",
+  "status": "pilot",
   "api_version": "v1",
-  "data_owner": "platform-observability",
+  "data_owner": "none",
   "capabilities": [
     "logs",
     "metrics",
-    "traces",
-    "alerts",
-    "status"
+    "traces"
   ],
   "depends_on": [],
   "current_implementation": {
-    "repository": "solo-empire",
-    "source_path": "infra/self-hosted-stack",
+    "repository": "platform-observability",
+    "source_path": "src/platform_observability/__init__.py",
     "source_paths": [
-      "infra/self-hosted-stack",
-      "infra/tests/platform"
+      "src/platform_observability/__init__.py",
+      "src/platform_observability/middleware.py",
+      "src/platform_observability/export.py",
+      "config/prometheus.yaml",
+      "config/shared-alerts.yaml",
+      "config/discovery-rbac.yaml"
     ],
-    "source_status": "current-implementation-in-solo-empire"
+    "source_status": "implemented-in-this-repository"
   },
   "migration": {
-    "compatibility_adapter": "required",
-    "shadow_parity": "pending",
-    "cutover": "pending",
-    "rollback": "required"
+    "compatibility_adapter": "Consumer applications install the Python library and enable their own instrumentation.",
+    "shadow_parity": "Measure schema parity, data redaction and export behavior in the adopting application's staging environment.",
+    "cutover": "Local library and reference configurations. The owner decision of 2026-11-04 defers a shared collector and scraper.",
+    "rollback": "The adopting application can remove the instrumentation or disable its metrics and trace export settings."
   },
   "migration_gates": [
     "telemetry redaction",
@@ -37,28 +39,53 @@
   "surface_doc": "docs/CONTRACT-SURFACE.md",
   "interfaces": [
     {
+      "id": "observability.http.application-metrics",
+      "kind": "http",
+      "direction": "provides",
+      "name": "GET /metrics on an instrumented application",
+      "status": "implemented",
+      "source": "src/platform_observability/middleware.py",
+      "auth": "Bearer METRICS_TOKEN configured by the application"
+    },
+    {
+      "id": "observability.event.request-telemetry",
+      "kind": "event",
+      "direction": "provides",
+      "name": "Structured request completion logs and redacted request spans",
+      "status": "implemented",
+      "source": "src/platform_observability/middleware.py"
+    },
+    {
       "id": "observability.event.otlp-traces",
       "kind": "event",
       "direction": "consumes",
-      "name": "OTLP/HTTP traces to http://localhost:4318/v1/traces (Tempo), opt-in via OTEL_ENABLED=true",
-      "status": "current-in-solo-empire",
-      "source": "infra/api/telemetry.ts"
+      "name": "OTLP/HTTP trace exporter for an explicitly configured receiver",
+      "status": "implemented",
+      "source": "src/platform_observability/export.py"
     },
     {
-      "id": "observability.http.api-health",
-      "kind": "http",
-      "direction": "consumes",
-      "name": "GET /health on solo-empire-api",
-      "status": "current-in-solo-empire",
-      "source": "infra/api/server.ts"
-    },
-    {
-      "id": "observability.config.compose-profile",
+      "id": "observability.config.prometheus-scrape",
       "kind": "config",
       "direction": "provides",
-      "name": "docker compose profile `observability` (Prometheus, Grafana, Loki, Tempo, Alertmanager, exporters)",
-      "status": "current-in-solo-empire",
-      "source": "infra/self-hosted-stack/docker-compose.yml"
+      "name": "Reference private Prometheus scrape configuration",
+      "status": "implemented",
+      "source": "config/prometheus.yaml"
+    },
+    {
+      "id": "observability.config.alert-rules",
+      "kind": "config",
+      "direction": "provides",
+      "name": "Reference Prometheus scrape availability, error rate and latency rules",
+      "status": "implemented",
+      "source": "config/shared-alerts.yaml"
+    },
+    {
+      "id": "observability.config.discovery-rbac",
+      "kind": "config",
+      "direction": "provides",
+      "name": "Reference namespace-scoped EndpointSlice discovery permissions",
+      "status": "implemented",
+      "source": "config/discovery-rbac.yaml"
     }
   ]
 }

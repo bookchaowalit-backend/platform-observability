@@ -1,55 +1,35 @@
-# Contract surface: book-observability-platform
+# Observability library contract
 
-This page documents the API, event, CLI, storage and configuration surface that
-`book-observability-platform` owns or consumes. The machine-readable list is `interfaces` in
-[`contract.json`](../contract.json); `scripts/check.py` fails when an interface
-listed there is missing from this page.
+`platform-observability` provides in-process instrumentation for adopting
+applications. Its contract status is `pilot` and its implementation lives in
+this repo. Each application owns deployment and the destination of its
+telemetry. [Machine-readable contract](../contract.json)
 
-- Platform: `observability` (contract `book-platform.contract.v1`, API `v1`)
-- Status: `scaffolded`; source status: `current-implementation-in-solo-empire`
-- Current implementation: `solo-empire` at `infra/self-hosted-stack`, `infra/tests/platform`
-- Depends on: none
+## Implemented interfaces
 
-Interfaces marked `current-in-solo-empire` are served by the `solo-empire`
-control plane today. This repository does not serve them yet; they are the
-compatibility surface a migration must preserve. The `source` column is a path
-in the implementing repository.
+| ID | Interface | Source |
+| --- | --- | --- |
+| `observability.http.application-metrics` | An instrumented application can expose `GET /metrics` with an explicitly configured bearer token. | [Middleware](../src/platform_observability/middleware.py) |
+| `observability.event.request-telemetry` | Structured request completion logs and redacted request spans use the server's route template and bounded labels. | [Middleware](../src/platform_observability/middleware.py) |
+| `observability.event.otlp-traces` | An application can send traces over OTLP/HTTP to an explicitly configured receiver. | [Exporter](../src/platform_observability/export.py) |
+| `observability.config.prometheus-scrape` | Reference private-network scrape configuration. | [Prometheus configuration](../config/prometheus.yaml) |
+| `observability.config.alert-rules` | Example Prometheus rules for unavailable targets, sustained errors and request latency. An adopting application owns activation and delivery. | [Alert rules](../config/shared-alerts.yaml) |
+| `observability.config.discovery-rbac` | Reference read-only EndpointSlice discovery permissions. | [Discovery RBAC](../config/discovery-rbac.yaml) |
 
-## Interfaces
+Adopting applications call `platform_observability.instrument()` before
+serving requests. The application supplies its metrics credential and trace
+receiver URL. The library bounds export work and limits the fields it emits.
+Deployment configuration, receiver availability and signal retention remain
+with the operators of the adopting application and its provider.
+[Shared runtime telemetry](shared-runtime.md)
 
-| ID | Kind | Direction | Interface | Contract | Auth | Source | Status |
-|---|---|---|---|---|---|---|---|
-| `observability.event.otlp-traces` | event | consumes | OTLP/HTTP traces to http://localhost:4318/v1/traces (Tempo), opt-in via OTEL_ENABLED=true | - | - | `infra/api/telemetry.ts` | current-in-solo-empire |
-| `observability.http.api-health` | http | consumes | `GET /health on solo-empire-api` | - | - | `infra/api/server.ts` | current-in-solo-empire |
-| `observability.config.compose-profile` | config | provides | docker compose profile `observability` (Prometheus, Grafana, Loki, Tempo, Alertmanager, exporters) | - | - | `infra/self-hosted-stack/docker-compose.yml` | current-in-solo-empire |
+## Rollout gates
 
-## Behaviour notes
+- Verify telemetry redaction against the adopting application's request paths.
+- Record and exercise retention in the selected receiver.
+- Test failure, recovery and delivery before activating any alert receiver.
 
-Derived from the current source; re-check the source before changing a
-consumer.
-
-- Traces are opt-in (`OTEL_ENABLED=true`); the service name defaults to
-  `solo-empire-api` and spans carry `http.method` and `http.route`. The
-  exporter endpoint is `OTEL_EXPORTER_OTLP_ENDPOINT` or
-  `http://localhost:4318/v1/traces`.
-- `GET /health` returns `status`, `service`, `version` and `timestamp`.
-- The Compose `observability` profile runs Prometheus, Grafana, Loki, Tempo,
-  Alertmanager, node-exporter, Pushgateway, blackbox-exporter and Graphite in
-  the local lab. It is not production infrastructure.
-- Telemetry must be redacted before it reaches this platform (no tokens,
-  request bodies or private payloads).
-
-## Migration gates
-
-- telemetry redaction
-- retention policy
-- alert drill
-
-Gate evidence (owner decision accepted 2026-10-16; dashboards deferred):
-[BOO-160 redacted telemetry schema and retention](gates/BOO-160-telemetry-redaction-retention.md).
-
-## Out of scope
-
-No production provider integration, credential, database writer or customer
-payload lives in this repository. Record parity, privacy and rollback evidence
-in the parent platform registry before any cutover.
+In the hosted estate, application errors go to the service's configured error
+tracking, availability checks belong to Uptime Worker, and security audit
+events belong to Security API and its Posture Monitor caller.
+[Owner decision](DECISION-2026-11-04-library-not-service.md) · [Telemetry policy and retention decision](gates/BOO-160-telemetry-redaction-retention.md)

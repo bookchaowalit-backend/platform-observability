@@ -44,10 +44,29 @@ class ContractCheckTests(unittest.TestCase):
 
     def test_contract_declares_precise_boundary_metadata(self) -> None:
         implementation = self.contract["current_implementation"]
-        self.assertIn("source_paths", implementation)
-        self.assertIn("source_status", implementation)
+        self.assertEqual(self.contract["status"], "pilot")
+        self.assertEqual(self.contract["data_owner"], "none")
+        self.assertEqual(implementation["repository"], self.contract["repository"])
+        self.assertEqual(implementation["source_status"], "implemented-in-this-repository")
+        self.assertEqual(implementation["source_path"], "src/platform_observability/__init__.py")
+        self.assertEqual(implementation["source_paths"], list(check.EXTRA_REQUIRED_FILES))
         self.assertTrue(self.contract.get("migration_gates"))
         self.assertIn("surface_doc", self.contract)
+
+    def test_current_interfaces_use_sources_in_the_owning_checkout(self) -> None:
+        interfaces = self.contract["interfaces"]
+        self.assertTrue(interfaces)
+        for interface in interfaces:
+            with self.subTest(interface=interface["id"]):
+                path = (self.root / interface["source"]).resolve()
+                self.assertEqual(interface["status"], "implemented")
+                self.assertTrue(path.is_relative_to(self.root.resolve()), interface["source"])
+                self.assertTrue(path.is_file(), interface["source"])
+
+    def test_retired_repository_cannot_own_the_instrumentation(self) -> None:
+        self.contract["current_implementation"]["repository"] = "solo-empire"
+        self.write_contract()
+        self.assert_error("current_implementation.repository must be one of")
 
     def test_missing_required_key_fails(self) -> None:
         del self.contract["data_owner"]
