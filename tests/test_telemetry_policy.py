@@ -179,6 +179,7 @@ class ForbiddenFieldTests(unittest.TestCase):
     SAMPLES: ClassVar[dict[str, str]] = {
         "email": "synthetic.person@example.invalid",
         "bearer_token": "Bearer synthetic0123456789token",
+        "cookie": "session=synthetic; Path=/; HttpOnly",
         "basic_auth": "Basic c3ludGhldGljOnN5bnRoZXRpYw==",
         "telegram_bot_token": "123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw",
         "thai_phone": "081-234-5678",
@@ -217,6 +218,13 @@ class ForbiddenFieldTests(unittest.TestCase):
         ("grouped_number", "4111-1111-1111-1111"),
         ("grouped_number", "1-2345-67890-12-3"),
         ("email", "synthetic.user%40example.invalid"),
+        ("cookie", "Cookie: theme=synthetic"),
+        ("cookie", "Set-Cookie: theme=synthetic"),
+        ("cookie", "connect.sid=aaaaaaaaaaaa"),
+        ("cookie", "JSESSIONID=aaaaaaaaaaaa"),
+        ("cookie", "__Host-id=aaaa"),
+        ("cookie", "theme=dark; lang=th"),
+        ("cookie", "theme=dark; Secure"),
         ("url", "www.example.invalid"),
         ("url", "example.com/callback"),
     )
@@ -264,6 +272,63 @@ class ForbiddenFieldTests(unittest.TestCase):
             with self.subTest(name=name):
                 event = dict(_valid("metric-requests-total"), name=name)
                 self.assertIn("$.name matches a disallowed pattern", policy.validate_event(event))
+
+
+def _nodes(value: Any, path: tuple[Any, ...] = ()) -> list[tuple[tuple[Any, ...], Any]]:
+    """Every node of a JSON document with its path, the root first."""
+
+    children = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ()
+    return [(path, value)] + [node for key, child in children for node in _nodes(child, (*path, key))]
+
+
+def _with(event: Any, path: tuple[Any, ...], value: Any) -> Any:
+    """Copy of ``event`` with ``value`` set at ``path``."""
+
+    changed = copy.deepcopy(event)
+    target = changed
+    for part in path[:-1]:
+        target = target[part]
+    target[path[-1]] = value
+    return changed
+
+
+class RedactionGateTests(unittest.TestCase):
+    """Gate 'telemetry redaction': ``python3 -m unittest discover -s tests -v -k redaction``."""
+
+    VALID = tuple(sorted((FIXTURES / "valid").glob("*.json")))
+
+    def test_redaction_rejects_a_forbidden_field_in_any_object_of_any_fixture(self) -> None:
+        self.assertTrue(self.VALID)
+        for path in self.VALID:
+            event = _load(path)
+            for where, node in _nodes(event):
+                if not isinstance(node, dict):
+                    continue
+                for key in SCHEMA["x-forbidden"]["keys"]:
+                    with self.subTest(fixture=path.name, where=where, key=key):
+                        errors = policy.validate_event(_with(event, (*where, key), "x"))
+                        self.assertTrue(any(error.endswith(f".{key}: forbidden key") for error in errors), errors)
+
+    def test_redaction_rejects_bearer_and_cookie_values_in_any_string_of_any_fixture(self) -> None:
+        self.assertTrue(self.VALID)
+        for path in self.VALID:
+            event = _load(path)
+            for where, node in _nodes(event):
+                if not isinstance(node, str):
+                    continue
+                for name in ("bearer_token", "cookie"):
+                    with self.subTest(fixture=path.name, where=where, pattern=name):
+                        errors = policy.validate_event(_with(event, where, ForbiddenFieldTests.SAMPLES[name]))
+                        self.assertTrue(any(error.endswith(f": forbidden value ({name})") for error in errors), errors)
+
+    def test_redaction_accepts_the_gateway_completion_event_unchanged(self) -> None:
+        # book-api-gateway is the platform-api-gateway service (Python package book_api_gateway).
+        fixture = _valid("log-request-completed")
+        self.assertEqual((fixture["service"], fixture["event"]), ("platform-api-gateway", "request.completed"))
+        self.assertEqual(policy.validate_event(fixture), [])
+        produced = {key: value for key, value in fixture.items() if key not in policy.ENVELOPE_KEYS | {"level"}}
+        self.assertEqual(set(produced), {field["path"] for field in GATE["sources"]["gateway_request_completed"]["fields"]})
+        self.assertEqual(policy.envelope_gateway_event(produced, observed_at=fixture["observed_at"]), fixture)
 
 
 class NoFalsePositiveTests(unittest.TestCase):

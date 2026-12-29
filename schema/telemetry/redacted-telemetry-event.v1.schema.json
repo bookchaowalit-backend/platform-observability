@@ -34,6 +34,7 @@
     "value_patterns": {
       "email": "[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}",
       "bearer_token": "(?i)\\bbearer\\s+[A-Za-z0-9._~+/=-]{8,}",
+      "cookie": "(?i)\\bcookie\\s*[:=]\\s*\\S|\\b[\\w.-]{0,64}(?:sess|session|session_?id|sid|auth|csrf|xsrf|token)=[^\\s;,]{8,}|\\b__(?:host|secure)-[\\w.-]{1,64}=[^\\s;,]|\\w=[^\\s;,]{1,4096};\\s*(?:[\\w.-]{1,64}=[^\\s;,]|(?:httponly|secure|partitioned)\\b)",
       "basic_auth": "(?i)\\bbasic\\s+[A-Za-z0-9+/]{8,}={0,2}",
       "jwt": "\\beyJ[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]{5,}\\.",
       "provider_key": "\\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{8,}|\\bsk-(?:ant|proj)-[A-Za-z0-9_-]{16,}|\\bsk-[A-Za-z0-9]{32,}|\\bya29\\.[A-Za-z0-9_-]{10,}|\\bgh[pousr]_[A-Za-z0-9]{20,}|\\bgithub_pat_[A-Za-z0-9_]{20,}|\\bxox[abprs]-[A-Za-z0-9-]{10,}|\\bAKIA[0-9A-Z]{16}\\b|\\bAIza[0-9A-Za-z_-]{20,}",
