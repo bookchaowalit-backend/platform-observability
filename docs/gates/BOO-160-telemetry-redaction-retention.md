@@ -18,7 +18,7 @@ for this gate).
 | Section (anchor) | Lines | What it requires | Answered by |
 |---|---|---|---|
 | `#operational-limits-and-failure-behavior`, row *Observability* | 163 | Gap: "Add structured logs, latency metrics, centralized audit retention, and SLO evidence" | Schema `log` / `metric` / `trace` variants and the retention table below (SLO evidence is not covered) |
-| `#authentication-classes` | 63-65 | Provider credentials must not be written to responses, logs, tasks or payload metadata | `x-forbidden.keys` (token, authorization, api_key, secret, provider…) and `value_patterns` (bearer, Basic auth, JWT, Stripe/GitHub/Slack/AWS/Google/Anthropic/OpenAI keys, `ya29.` tokens, Telegram bot tokens, private keys). Keys are matched after camelCase splitting and as name components, so `accessToken` and `x-api-key` match. |
+| `#authentication-classes` | 63-65 | Provider credentials must not be written to responses, logs, tasks or payload metadata | `x-forbidden.keys` (token, authorization, api_key, secret, provider…) and `value_patterns` (bearer, cookie, Basic auth, JWT, Stripe/GitHub/Slack/AWS/Google/Anthropic/OpenAI keys, `ya29.` tokens, Telegram bot tokens, private keys). Keys are matched after camelCase splitting and as name components, so `accessToken` and `x-api-key` match. |
 | `#bookfinance-api-v1` | 104-107 | Only redacted access metadata (subject, scope, route, status, query-key names); raw bearer tokens and payload values never persisted | Closed objects with no free-text field; `route` is a template or route class; amounts and currency strings rejected |
 
 ## What this change adds
@@ -28,7 +28,7 @@ for this gate).
 | [`schema/telemetry/redacted-telemetry-event.v1.schema.json`](../../schema/telemetry/redacted-telemetry-event.v1.schema.json) | JSON Schema (2020-12) allow-list: one `log`, `metric`, `trace` or `health_snapshot` per document. Every object is `additionalProperties: false`; there is no free-text field. `x-forbidden` lists forbidden keys and value patterns. Fields pinned to a closed hex/UUID format (trace, span, correlation and request IDs, `subject_hash`) skip the value scan only when they already match that format, because random hex can look like a digit run. Bare domains count as URLs only when a path follows and they do not sit inside a dotted name or route, so names like `platform.app`, `kubernetes.io` and `/mnt/data.io` pass. |
 | [`scripts/telemetry_policy.py`](../../scripts/telemetry_policy.py) | Dependency-free validator for that schema plus the `x-forbidden` scan, and `redact_health_snapshot()` which maps the real `system_health.full_health()` payload onto the allow-list. |
 | [`fixtures/gates/telemetry-redaction-retention.json`](../../fixtures/gates/telemetry-redaction-retention.json) | Machine-readable gate record: contract references, retention table, dashboard consumers, and the per-field source inventory with a disposition (keep / transform / drop) and `file:line` for each field. |
-| `fixtures/telemetry/{valid,invalid,raw}/` | Synthetic events only. 13 valid, 45 invalid (each with the expected rejection reason), a synthetic raw `system_health` payload, and synthetic PR #1 access-log lines modelled on its real output. |
+| `fixtures/telemetry/{valid,invalid,raw}/` | Synthetic events only. 13 valid, 47 invalid (each with the expected rejection reason), a synthetic raw `system_health` payload, and synthetic PR #1 access-log lines modelled on its real output. |
 | [`tests/test_telemetry_policy.py`](../../tests/test_telemetry_policy.py) | Run by `bash scripts/check.sh` (unittest discover). |
 
 ## Current sources (inventory)
@@ -136,6 +136,8 @@ log cannot claim metric retention.
 
 ```bash
 bash scripts/check.sh
+# only the telemetry redaction gate (offline):
+python3 -m unittest discover -s tests -v -k redaction
 # as CI runs it (gateway tests required):
 REQUIRE_GATEWAY_TESTS=1 PLATFORM_API_GATEWAY_SRC=/path/platform-api-gateway/src bash scripts/check.sh
 # local one-off, frozen source:
@@ -148,6 +150,8 @@ The tests fail if:
 
 - a valid fixture breaks the schema, or an invalid fixture passes or fails for a different reason;
 - any forbidden key (top level, metric label, span attribute) or forbidden value pattern is accepted;
+- any object in a valid fixture accepts a forbidden key, or any string in one accepts a bearer- or cookie-shaped value;
+- the gateway `request.completed` fixture stops validating, or `envelope_gateway_event()` changes one of its fields;
 - an allowed field is itself a forbidden key, or any object is left open;
 - legitimate values are rejected: 20,000 random uuid4 correlation/request IDs and 20,000 span/trace IDs (a quarter forced all-digit), dotted service/event/label names and routes such as `/api/rates/usd1`;
 - `redact_health_snapshot()` output stops validating, changes from the committed fixture, or leaks a dropped value;
