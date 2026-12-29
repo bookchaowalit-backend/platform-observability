@@ -381,11 +381,12 @@ class NoFalsePositiveTests(unittest.TestCase):
         cases = [("service", s) for s in ("platform.app", "media.io", "shared-api.dev", "catalog.ai", "notify.me", "data.co")]
         cases += [("event", e) for e in ("sync.app.started", "model.ai.inference", "auth.me.lookup", "storage.io.error")]
         cases += [("route", r) for r in ("/api/config.io", "/api/rates/usd1", "/api/v1/usd2thb", "/sk-test-endpoint-fixture",
-                                          "/.well-known/health")]
+                                          "/.well-known/health", "/api/cookie:preferences")]
         for field, value in cases:
             with self.subTest(field=field, value=value):
                 self.assertEqual(policy.validate_event(dict(log, **{field: value})), [])
-        labels = {"job": ("kubernetes.io", "prometheus.io"), "mountpoint": ("/mnt/data.io",), "model_name": ("ranker.ai",)}
+        labels = {"job": ("kubernetes.io", "prometheus.io"), "mountpoint": ("/mnt/data.io",), "model_name": ("ranker.ai",),
+                  "instance": ("cookie:9090",)}
         for label, values in labels.items():
             for value in values:
                 with self.subTest(label=label, value=value):
