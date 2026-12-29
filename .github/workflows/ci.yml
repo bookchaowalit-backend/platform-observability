@@ -1,0 +1,47 @@
+# Fail-closed contract gate for main: any failure in scripts/check.sh fails the run.
+# check.yml keeps the wider checks (Python matrix, lint, types, coverage, security).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: scripts/check.sh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same pin as check.yml, so the gateway telemetry tests run instead of being skipped.
+      - name: Check out platform-api-gateway (public, pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bookchaowalit-backend/platform-api-gateway
+          ref: 6e1fb34489779582b55ad86f09940b46f3d7a17a
+          path: .ci/platform-api-gateway
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 # v6.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Run offline contract check and tests
+        env:
+          PLATFORM_API_GATEWAY_SRC: ${{ github.workspace }}/.ci/platform-api-gateway/src
+          REQUIRE_GATEWAY_TESTS: "1"
+        run: bash scripts/check.sh
